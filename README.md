@@ -9,6 +9,7 @@ In Foundry: Add-on Modules → Install Module → paste this Manifest URL:
 ## How it works
 - During a combat the module keeps score from Project FU's own events (damage, healing, checks, statuses) and from HP / MP / IP changes. Players' clients report to the GM, who keeps the tally; it survives a reload.
 - Healing is credited to whoever cast or used it, and a status to whoever applied it (Project FU records that on the effect). When the system doesn't say who did it, the credit goes to the combatant whose turn it is.
+- **When the last enemy falls** (0 HP or marked defeated), the battle ends on its own a moment later and the Victory screen opens. The setting **When every enemy is down** can ask the GM first instead, or leave it to the GM.
 - **End the combat** as usual, or with **End battle** in the combat tracker to pick the outcome yourself. When every enemy is down it's a **Victory**, when every hero is down a **Defeat**; otherwise you are asked: **Victory, Defeat, Retreat, Surrender, Negotiated**, or no screen.
 
 ## On the screen
@@ -25,7 +26,7 @@ In Foundry: Add-on Modules → Install Module → paste this Manifest URL:
 The book button in the token controls (and on the screen) lists past battles with their outcome; open one to see its screen again, or show it to everyone. It also has each hero's personal bests.
 
 ## Settings
-World: show to players, always ask for the outcome, hero stats layout (all heroes side by side, or one hero at a time with a tab per hero and a Party tab, optionally opening on each player's own hero), banner text for each outcome, which stat sections to show, battles kept, a sound file for each outcome, a background image (shared or per outcome), typography (JRPG, Foundry default, storybook) and an optional banner font. Client: fanfare on/off, volume, and animations on/off.
+World: what happens when every enemy is down, show to players, always ask for the outcome, hero stats layout (all heroes side by side, or one hero at a time with a tab per hero and a Party tab, optionally opening on each player's own hero), banner text for each outcome, which stat sections to show, battles kept, a sound file for each outcome, a background image (shared or per outcome), typography (JRPG, Foundry default, storybook) and an optional banner font. Client: fanfare on/off, volume, and animations on/off.
 
 API: `game.modules.get('fu-victory').api` → `endBattle(outcome)`, `history()`, `stats()`.
 
