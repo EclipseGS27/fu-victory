@@ -53,6 +53,14 @@ async function endBattle(outcome) {
 Hooks.once('init', () => {
 	const reg = (key, data) => game.settings.register(MODULE_ID, key, { config: true, ...data });
 	reg('showPlayers', { name: 'Show the screen to players', hint: 'Off: only the GM sees it.', scope: 'world', type: Boolean, default: true });
+	reg('autoEnd', {
+		name: 'When every enemy is down',
+		hint: 'What happens the moment the last enemy falls (0 HP or marked defeated). The finishing blow plays out first.',
+		scope: 'world',
+		type: String,
+		default: 'end',
+		choices: { end: 'End the battle and show the victory screen', ask: 'Ask the GM whether to end the battle', off: 'Nothing: end the combat yourself' },
+	});
 	reg('askAlways', { name: 'Always ask for the outcome', hint: 'Off: when every enemy is down it is a Victory, when every hero is down a Defeat, and you are only asked when it is unclear (retreat, surrender, negotiation).', scope: 'world', type: Boolean, default: false });
 	for (const [k, o] of Object.entries(OUTCOMES)) reg(`title_${k}`, { name: `Banner text: ${o.label}`, scope: 'world', type: String, default: titleFor(k) });
 	reg('layout', {
@@ -109,6 +117,54 @@ Hooks.once('ready', () => {
 				return;
 		}
 	});
+});
+
+/* ------------------------------------------------------------------ */
+/*  Every enemy down: end the battle without waiting for the GM        */
+/* ------------------------------------------------------------------ */
+
+const AUTO_DELAY = 2500; // let the finishing blow's animation and numbers play
+const autoDone = new Set(); // combats already ended or offered for this
+let autoTimer = null;
+
+function allFoesDown(combat) {
+	if (!combat?.started || combat !== game.combat) return false;
+	const stats = statsFor(combat) ?? ensure(combat);
+	if (!stats || !Object.values(stats.actors).some((a) => a.side === 'foes')) return false;
+	return detectOutcome(combat, stats) === 'victory';
+}
+
+function checkAllDown() {
+	if (!activeGM() || setting('autoEnd') === 'off') return;
+	const combat = game.combat;
+	if (!combat || autoDone.has(combat.id) || !allFoesDown(combat)) return;
+	clearTimeout(autoTimer);
+	autoTimer = setTimeout(async () => {
+		// still true once the dust settles (a heal or a second phase can bring an enemy back)
+		if (combat !== game.combat || autoDone.has(combat.id) || !allFoesDown(combat)) return;
+		autoDone.add(combat.id);
+		if (setting('autoEnd') === 'ask') {
+			const ok = await foundry.applications.api.DialogV2.confirm({
+				window: { title: 'Every enemy is down', icon: 'fa-solid fa-flag-checkered' },
+				content: '<p>End the battle and show the victory screen?</p>',
+				rejectClose: false,
+			});
+			if (!ok) return;
+		}
+		if (game.combat === combat) await endBattle('victory');
+	}, AUTO_DELAY);
+}
+
+Hooks.on('updateActor', (actor, changed) => {
+	if (foundry.utils.hasProperty(changed, 'system.resources.hp')) checkAllDown();
+});
+Hooks.on('updateCombatant', (c, changed) => {
+	if ('defeated' in changed) checkAllDown();
+});
+Hooks.on('deleteCombatant', () => checkAllDown());
+// an unlinked token's HP lives on the token
+Hooks.on('updateToken', (token, changed) => {
+	if (foundry.utils.hasProperty(changed, 'delta.system.resources.hp')) checkAllDown();
 });
 
 Hooks.on('deleteCombat', (combat) => {
